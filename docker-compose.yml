@@ -175,8 +175,9 @@ services:
       OLLAMA_BASE_URL: http://192.168.11.129:11434/v1
       OLLAMA_MODEL: qwen3-4b-wiz
  
-      AGENT_API_KEY: ${AGENT_API_KEY}
+      AGENT_API_KEY: ${AGENT_API_KEY:?AGENT_API_KEY must be set}
       AGENT_TIMEOUT: ${AGENT_TIMEOUT:-600}
+      ENABLE_DEBUG_CHAT: ${ENABLE_DEBUG_CHAT:-false}
  
       PALOALTO_MCP_URL: http://paloalto-mcp:8000/mcp
       RAG_MCP_URL: http://rag-mcp:8000/mcp
