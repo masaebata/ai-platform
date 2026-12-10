@@ -1,4 +1,5 @@
 import asyncio
+import hmac
 import json
 import logging
 import os
@@ -11,6 +12,7 @@ from typing import Any
 import asyncpg
 
 from fastapi import (
+    Depends,
     FastAPI,
     Header,
     HTTPException,
@@ -85,7 +87,28 @@ RAG_AGENT_MODEL_ID = (
 
 AGENT_API_KEY = os.getenv(
     "AGENT_API_KEY",
-    "local-agent",
+    "",
+)
+
+if not AGENT_API_KEY.strip():
+
+    raise RuntimeError(
+        "AGENT_API_KEY must be set "
+        "to a non-empty value"
+    )
+
+ENABLE_DEBUG_CHAT = (
+    os.getenv(
+        "ENABLE_DEBUG_CHAT",
+        "false",
+    )
+    .strip()
+    .lower()
+    in (
+        "1",
+        "true",
+        "yes",
+    )
 )
 
 PALOALTO_MCP_URL = os.getenv(
@@ -271,13 +294,42 @@ def check_api_key(
             ),
         )
 
-    if authorization != (
+    expected = (
         f"Bearer {AGENT_API_KEY}"
+    ).encode("utf-8")
+
+    if not hmac.compare_digest(
+        authorization.encode("utf-8"),
+        expected,
     ):
 
         raise HTTPException(
             status_code=401,
             detail="Invalid API key",
+        )
+
+
+async def require_api_key(
+    authorization: (
+        str
+        | None
+    ) = Header(
+        default=None
+    ),
+) -> None:
+
+    check_api_key(
+        authorization
+    )
+
+
+async def require_debug_chat_enabled() -> None:
+
+    if not ENABLE_DEBUG_CHAT:
+
+        raise HTTPException(
+            status_code=404,
+            detail="Not Found",
         )
 
 
@@ -1157,19 +1209,13 @@ async def health(
 # OpenAI Models API
 # =========================================================
 
-@app.get("/v1/models")
-async def models(
-    authorization: (
-        str
-        | None
-    ) = Header(
-        default=None
-    ),
-):
-
-    check_api_key(
-        authorization
-    )
+@app.get(
+    "/v1/models",
+    dependencies=[
+        Depends(require_api_key),
+    ],
+)
+async def models():
 
     created = int(
         time.time()
@@ -1216,22 +1262,15 @@ async def models(
 # =========================================================
 
 @app.post(
-    "/v1/chat/completions"
+    "/v1/chat/completions",
+    dependencies=[
+        Depends(require_api_key),
+    ],
 )
 async def openai_chat_completions(
     body: OpenAIChatRequest,
     request: Request,
-    authorization: (
-        str
-        | None
-    ) = Header(
-        default=None
-    ),
 ):
-
-    check_api_key(
-        authorization
-    )
 
     user_message = (
         get_last_user_message(
@@ -1478,7 +1517,13 @@ async def openai_chat_completions(
 # Debug API
 # =========================================================
 
-@app.post("/chat")
+@app.post(
+    "/chat",
+    dependencies=[
+        Depends(require_debug_chat_enabled),
+        Depends(require_api_key),
+    ],
+)
 async def debug_chat(
     body: ChatRequest,
     request: Request,

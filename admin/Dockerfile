@@ -10,4 +10,12 @@ COPY app.py .
  
 EXPOSE 8080
  
+# Run as an unprivileged system user
+RUN groupadd --system --gid 10001 app \
+ && useradd --system --uid 10001 --gid 10001 \
+    --no-create-home --home-dir /nonexistent \
+    --shell /usr/sbin/nologin app
+ 
+USER 10001:10001
+ 
 CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8080"]

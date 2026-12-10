@@ -5,6 +5,9 @@ on:
     branches:
       - main
  
+permissions:
+  contents: read
+ 
 jobs:
  
   deploy:
@@ -21,7 +24,7 @@ jobs:
         run: |
           docker compose \
             --env-file /etc/ai-platform/.env \
-            config
+            config --quiet
  
  
       - name: Pull container images
@@ -35,7 +38,7 @@ jobs:
         run: |
           docker compose \
             --env-file /etc/ai-platform/.env \
-            build
+            build --pull
  
  
       - name: Deploy AI Platform
